@@ -23,18 +23,36 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(endpoint, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      ...options,
+      headers,
+    });
+  } catch (networkErr: any) {
+    throw new Error(
+      networkErr?.message && networkErr.message !== 'Failed to fetch'
+        ? networkErr.message
+        : 'Unable to reach NARI-SHIELD server. Please ensure both frontend and backend servers are running.'
+    );
+  }
 
   if (!response.ok) {
     let errorMsg = `API Error ${response.status}: ${response.statusText}`;
     try {
-      const errData = await response.json();
-      if (errData && errData.error) errorMsg = errData.error;
+      const text = await response.text();
+      if (text) {
+        try {
+          const errData = JSON.parse(text);
+          if (errData && errData.error) errorMsg = errData.error;
+        } catch {
+          errorMsg = text.slice(0, 200);
+        }
+      } else if (response.status === 500 || response.status === 502) {
+        errorMsg = 'Backend server is unavailable on http://localhost:5000. Please start both servers using RUN.bat.';
+      }
     } catch (e) {
-      // not JSON
+      // ignore body read error
     }
     throw new Error(errorMsg);
   }

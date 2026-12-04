@@ -69,24 +69,58 @@ function authenticateToken(req, res, next) {
 }
 
 // ==========================================
+// 0. HEALTH CHECK & DIAGNOSTICS
+// ==========================================
+app.get('/api/health', (req, res) => {
+  try {
+    db.prepare('SELECT 1 AS ok').get();
+    return res.json({ status: 'ok', database: 'connected' });
+  } catch (error) {
+    console.error('[HEALTH CHECK ERROR]:', error);
+    return res.status(500).json({ status: 'error', error: error?.message || 'Database health check failed' });
+  }
+});
+
+// ==========================================
 // 1. AUTHENTICATION & USER PROFILE
 // ==========================================
 
 // Register
 app.post('/api/auth/register', (req, res) => {
+  const { email, password, fullName, phone, bloodGroup } = req.body && typeof req.body === 'object' ? req.body : {};
   try {
-    const { email, password, fullName, phone, bloodGroup } = req.body || {};
-    if (!email || !password || !fullName) {
+    if (typeof email !== 'string' || typeof password !== 'string' || typeof fullName !== 'string') {
+      console.warn('[AUTH REGISTER 400] Invalid payload field types:', {
+        emailType: typeof email,
+        passwordType: typeof password,
+        fullNameType: typeof fullName
+      });
       return res.status(400).json({ error: 'Email, password, and full name are required' });
     }
 
-    const cleanEmail = email.toLowerCase().trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = fullName.trim();
+    const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
+    const cleanBloodGroup = typeof bloodGroup === 'string' && bloodGroup.trim() ? bloodGroup.trim() : 'O+';
+
+    if (!cleanEmail || !password || !cleanName) {
+      return res.status(400).json({ error: 'Email, password, and full name are required' });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    }
+
     const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').get(cleanEmail);
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
 
-    const userId = `usr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const userId = `usr-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     const salt = bcrypt.genSaltSync(10);
     const passwordHash = bcrypt.hashSync(password, salt);
     const now = new Date().toISOString();
@@ -96,17 +130,17 @@ app.post('/api/auth/register', (req, res) => {
       db.prepare(`
         INSERT INTO users (id, email, password_hash, full_name, phone, role, stealth_pin, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, 'user', '1234', ?, ?)
-      `).run(userId, cleanEmail, passwordHash, fullName.trim(), phone || '', now, now);
+      `).run(userId, cleanEmail, passwordHash, cleanName, cleanPhone, now, now);
 
       // Initialize user medical profile
-      const medId = `med-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const medId = `med-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
       db.prepare(`
         INSERT INTO medical_profile (id, user_id, full_name, age, blood_group, allergies, chronic_conditions, emergency_medications, organ_donor, doctor_name, doctor_phone, hospital_preference, updated_at)
         VALUES (?, ?, ?, ?, ?, '', '', '', 0, '', '', '', ?)
-      `).run(medId, userId, fullName.trim(), 24, bloodGroup || 'O+', now);
+      `).run(medId, userId, cleanName, 24, cleanBloodGroup, now);
 
       // Initialize user settings
-      const settsId = `set-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const settsId = `set-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
       db.prepare(`
         INSERT INTO user_settings (id, user_id, language, stealth_pin, perm_location, perm_microphone, perm_sensors, perm_sms_gateway, perm_bluetooth, auto_escalate_seconds)
         VALUES (?, ?, 'en', '1234', 1, 1, 1, 1, 1, 30)
@@ -114,15 +148,27 @@ app.post('/api/auth/register', (req, res) => {
 
       db.exec('COMMIT;');
     } catch (txErr) {
-      db.exec('ROLLBACK;');
+      console.error('[AUTH REGISTER TRANSACTION ERROR]:', {
+        email: cleanEmail,
+        message: txErr?.message,
+        code: txErr?.code,
+        stack: txErr?.stack
+      });
+      try {
+        db.exec('ROLLBACK;');
+      } catch (rollbackErr) {
+        console.error('[AUTH REGISTER ROLLBACK ERROR]:', rollbackErr?.message);
+      }
       throw txErr;
     }
 
     const token = jwt.sign(
-      { id: userId, email: cleanEmail, fullName: fullName.trim(), role: 'user' },
+      { id: userId, email: cleanEmail, fullName: cleanName, role: 'user' },
       JWT_SECRET,
       { expiresIn: '30d' }
     );
+
+    console.log(`[AUTH REGISTER] New user registered: ${cleanEmail} (${userId})`);
 
     return res.status(201).json({
       message: 'Registration successful',
@@ -130,14 +176,19 @@ app.post('/api/auth/register', (req, res) => {
       user: {
         id: userId,
         email: cleanEmail,
-        fullName: fullName.trim(),
-        phone: phone || '',
+        fullName: cleanName,
+        phone: cleanPhone,
         role: 'user',
         stealthPin: '1234'
       }
     });
   } catch (error) {
-    console.error('[AUTH REGISTER ERROR]:', error);
+    console.error('[AUTH REGISTER ERROR]:', {
+      email: typeof email === 'string' ? email.trim().toLowerCase() : undefined,
+      message: error?.message,
+      code: error?.code,
+      stack: error?.stack
+    });
     if (error && error.message && error.message.toLowerCase().includes('unique constraint failed')) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
@@ -147,13 +198,13 @@ app.post('/api/auth/register', (req, res) => {
 
 // Login
 app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body && typeof req.body === 'object' ? req.body : {};
   try {
-    const { email, password } = req.body || {};
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    const cleanEmail = email.toLowerCase().trim();
+    const cleanEmail = email.trim().toLowerCase();
     const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(cleanEmail);
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });
@@ -183,7 +234,11 @@ app.post('/api/auth/login', (req, res) => {
       }
     });
   } catch (error) {
-    console.error('[AUTH LOGIN ERROR]:', error);
+    console.error('[AUTH LOGIN ERROR]:', {
+      email: typeof email === 'string' ? email.trim().toLowerCase() : undefined,
+      message: error?.message,
+      stack: error?.stack
+    });
     return res.status(500).json({ error: error?.message || 'Internal server error during login' });
   }
 });
@@ -1329,6 +1384,23 @@ app.get('/api/stats', authenticateToken, (req, res) => {
     console.error('[GET STATS ERROR]:', error);
     return res.status(500).json({ error: 'Failed to retrieve stats' });
   }
+});
+
+// Global Express Error Handler (ensures JSON errors and detailed terminal logs)
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    console.error('[JSON PARSE ERROR]:', req.method, req.originalUrl, err.message);
+    return res.status(400).json({ error: 'Invalid JSON request payload' });
+  }
+  console.error('[UNHANDLED SERVER ERROR]:', {
+    method: req.method,
+    url: req.originalUrl,
+    message: err?.message,
+    stack: err?.stack
+  });
+  return res.status(err?.status || 500).json({
+    error: err?.message || 'Internal server error'
+  });
 });
 
 app.listen(PORT, () => {

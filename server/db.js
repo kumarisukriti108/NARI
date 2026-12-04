@@ -187,4 +187,21 @@ db.exec(`
 
 console.log('[DB] SQLite database initialized at:', dbPath);
 
+// Verify core auth schema integrity without modifying existing data
+try {
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  const requiredUserCols = ['id', 'email', 'password_hash', 'full_name', 'phone', 'role', 'stealth_pin', 'created_at', 'updated_at'];
+  const missingUserCols = requiredUserCols.filter(col => !userCols.includes(col));
+  if (missingUserCols.length > 0) {
+    console.warn('[DB] Missing columns in users table detected:', missingUserCols);
+    if (!userCols.includes('phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT;');
+    if (!userCols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user';");
+    if (!userCols.includes('stealth_pin')) db.exec("ALTER TABLE users ADD COLUMN stealth_pin TEXT DEFAULT '1234';");
+  }
+  const userCount = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+  console.log(`[DB] Schema verified. Existing registered users: ${userCount.count}`);
+} catch (schemaErr) {
+  console.error('[DB SCHEMA VERIFICATION ERROR]:', schemaErr);
+}
+
 export default db;

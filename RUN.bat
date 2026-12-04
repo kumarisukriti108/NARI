@@ -7,12 +7,9 @@ set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
 cd /d "%ROOT_DIR%"
 
-:: Verified configuration ports
+:: Default verified configuration ports (auto-checked against config files below)
 set "FRONTEND_PORT=3000"
 set "BACKEND_PORT=5000"
-set "FRONTEND_URL=http://localhost:%FRONTEND_PORT%"
-set "BACKEND_URL=http://localhost:%BACKEND_PORT%"
-set "PID_FILE=%ROOT_DIR%\.nari_pids"
 
 echo ========================================================
 echo   NARI-SHIELD 360 - Autonomous Safety Ecosystem
@@ -37,7 +34,7 @@ if !errorlevel! neq 0 (
     goto FAILED
 )
 
-:: 3. Check required dependencies and entry points
+:: 3. Check required files and dependencies
 if not exist "%ROOT_DIR%\package.json" (
     echo [ERROR] package.json not found in "%ROOT_DIR%".
     goto FAILED
@@ -59,44 +56,71 @@ if not exist "%ROOT_DIR%\vite.config.ts" (
     goto FAILED
 )
 
-:: 4. Check ports and clean up any previous instances started by this launcher
-echo [1/4] Checking required ports (%FRONTEND_PORT%, %BACKEND_PORT%)...
+:: Inspect configured frontend & backend ports from vite.config.ts and server/index.js
+for /f "usebackq tokens=*" %%P in (`node -e "const fs=require('fs');const v=fs.readFileSync('vite.config.ts','utf8').match(/port:\s*(\d+)/);console.log(v?v[1]:3000)"`) do set "FRONTEND_PORT=%%P"
+for /f "usebackq tokens=*" %%P in (`node -e "const fs=require('fs');const s=fs.readFileSync('server/index.js','utf8').match(/PORT\s*=\s*process\.env\.PORT\s*\|\|\s*(\d+)/);console.log(s?s[1]:5000)"`) do set "BACKEND_PORT=%%P"
 
-:: Stop previous instances using tracked PIDs if present
+set "FRONTEND_URL=http://localhost:%FRONTEND_PORT%"
+set "BACKEND_URL=http://localhost:%BACKEND_PORT%"
+set "BACKEND_HEALTH_URL=%BACKEND_URL%/api/health"
+set "PID_FILE=%ROOT_DIR%\.nari_pids"
+
+echo     Frontend Port: %FRONTEND_PORT%
+echo     Backend Port:  %BACKEND_PORT%
+echo.
+
+:: 4. Clean up previous NARI-SHIELD instances and verify ports (IPv4 + IPv6)
+echo [1/4] Checking required ports %FRONTEND_PORT% and %BACKEND_PORT%...
+
 if exist "%PID_FILE%" (
-    powershell -NoProfile -Command "$lines = Get-Content -Path '%PID_FILE%' -ErrorAction SilentlyContinue; foreach ($pidStr in $lines) { $id = $pidStr.Trim(); if ($id) { $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p -and ($p.ProcessName -in @('node', 'cmd', 'npm'))) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } } }; Remove-Item -Path '%PID_FILE%' -Force -ErrorAction SilentlyContinue" >nul 2>&1
+    for /f "usebackq tokens=*" %%I in ("%PID_FILE%") do (
+        if not "%%I"=="" taskkill /PID %%I /T /F >nul 2>&1
+    )
+    del /f /q "%PID_FILE%" >nul 2>&1
 )
 
-:: Close terminal windows from previous launches
-taskkill /FI "WINDOWTITLE eq NARI-SHIELD Backend (Port 5000)*" /T /F >nul 2>&1
-taskkill /FI "WINDOWTITLE eq NARI-SHIELD Frontend (Port 3000)*" /T /F >nul 2>&1
+taskkill /FI "WINDOWTITLE eq NARI-SHIELD Backend (Port %BACKEND_PORT%)*" /T /F >nul 2>&1
+taskkill /FI "WINDOWTITLE eq NARI-SHIELD Frontend (Port %FRONTEND_PORT%)*" /T /F >nul 2>&1
 
-powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 3000,5000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $proc = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; if ($proc -and ($proc.ProcessName -eq 'node' -or $proc.ProcessName -eq 'cmd')) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } }" >nul 2>&1
+:: Stop any leftover node/cmd listeners specifically on configured NARI ports (IPv4 and IPv6)
+for /f "tokens=5" %%P in ('netstat -ano -p TCP ^| findstr /R /C:":%FRONTEND_PORT% .*LISTENING" /C:":%BACKEND_PORT% .*LISTENING"') do (
+    for /f "tokens=1" %%N in ('tasklist /FI "PID eq %%P" /NH 2^>nul ^| findstr /I "node.exe cmd.exe"') do (
+        taskkill /PID %%P /T /F >nul 2>&1
+    )
+)
+for /f "tokens=5" %%P in ('netstat -ano -p TCPv6 ^| findstr /R /C:":%FRONTEND_PORT% .*LISTENING" /C:":%BACKEND_PORT% .*LISTENING"') do (
+    for /f "tokens=1" %%N in ('tasklist /FI "PID eq %%P" /NH 2^>nul ^| findstr /I "node.exe cmd.exe"') do (
+        taskkill /PID %%P /T /F >nul 2>&1
+    )
+)
 
-:: Wait briefly for OS socket release
 ping 127.0.0.1 -n 2 >nul
 
-:: Verify ports are clear
+:: Verify ports are clear (IPv4 and IPv6)
 set "PORTS_BLOCKED=0"
-for /f "tokens=*" %%P in ('powershell -NoProfile -Command "(Get-NetTCPConnection -LocalPort 3000,5000 -State Listen -ErrorAction SilentlyContinue).LocalPort"') do (
-    echo [ERROR] Port %%P is currently occupied by an external application.
+for /f "tokens=2,5" %%A in ('netstat -ano -p TCP ^| findstr /R /C:":%FRONTEND_PORT% .*LISTENING" /C:":%BACKEND_PORT% .*LISTENING"') do (
+    echo [ERROR] Port %%A is already in use by PID %%B.
+    set "PORTS_BLOCKED=1"
+)
+for /f "tokens=2,5" %%A in ('netstat -ano -p TCPv6 ^| findstr /R /C:":%FRONTEND_PORT% .*LISTENING" /C:":%BACKEND_PORT% .*LISTENING"') do (
+    echo [ERROR] Port %%A is already in use by PID %%B.
     set "PORTS_BLOCKED=1"
 )
 if "!PORTS_BLOCKED!"=="1" (
-    echo Please close applications occupying port 3000 or 5000 and run RUN.bat again.
+    echo Please close the application using port %FRONTEND_PORT% or %BACKEND_PORT% and run RUN.bat again.
     goto FAILED
 )
 echo [OK] Ports %FRONTEND_PORT% and %BACKEND_PORT% are clear.
 
 :: 5. Start Backend and Frontend from root directory
-echo [2/4] Starting Backend (Port %BACKEND_PORT%) and Frontend (Port %FRONTEND_PORT%)...
-start "NARI-SHIELD Backend (Port 5000)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Backend (Port 5000) && npm run server"
-start "NARI-SHIELD Frontend (Port 3000)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Frontend (Port 3000) && npm run dev"
+echo [2/4] Starting Backend on port %BACKEND_PORT% and Frontend on port %FRONTEND_PORT%...
+start "NARI-SHIELD Backend (Port %BACKEND_PORT%)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Backend (Port %BACKEND_PORT%) && npm run server"
+start "NARI-SHIELD Frontend (Port %FRONTEND_PORT%)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Frontend (Port %FRONTEND_PORT%) && npm run dev"
 
-:: 6. Wait until both services respond successfully
-echo [3/4] Waiting for services to initialize...
-echo       Backend:  %BACKEND_URL%
-echo       Frontend: %FRONTEND_URL%
+:: 6. Wait until both backend (Express + SQLite) and frontend respond successfully
+echo [3/4] Waiting for backend and frontend services to initialize...
+echo       Backend Health: %BACKEND_HEALTH_URL%
+echo       Frontend URL:   %FRONTEND_URL%
 echo.
 
 set /a attempts=0
@@ -108,16 +132,14 @@ set "FRONTEND_READY=0"
 set /a attempts+=1
 ping 127.0.0.1 -n 2 >nul
 
-:: Check backend HTTP response
 if !BACKEND_READY! equ 0 (
-    curl.exe -s -o NUL %BACKEND_URL% >nul 2>&1
+    curl.exe -s -f -o NUL %BACKEND_HEALTH_URL% >nul 2>&1
     if !errorlevel! equ 0 (
         set "BACKEND_READY=1"
-        echo    [OK] Backend responded on %BACKEND_URL%
+        echo    [OK] Backend and SQLite database responded on %BACKEND_URL%
     )
 )
 
-:: Check frontend HTTP response (HTTP 200)
 if !FRONTEND_READY! equ 0 (
     curl.exe -s -f -o NUL %FRONTEND_URL% >nul 2>&1
     if !errorlevel! equ 0 (
@@ -126,12 +148,10 @@ if !FRONTEND_READY! equ 0 (
     )
 )
 
-:: If both are online, proceed
 if !BACKEND_READY! equ 1 if !FRONTEND_READY! equ 1 goto SERVICES_READY
-
 if !attempts! geq !max_attempts! goto SERVICES_TIMEOUT
 
-echo    Waiting for services to respond (Attempt !attempts! of !max_attempts!)...
+echo    Waiting for services to respond - attempt !attempts! of !max_attempts!...
 goto WAIT_LOOP
 
 :SERVICES_TIMEOUT
@@ -140,32 +160,31 @@ echo ========================================================
 echo   [ERROR] Service startup timed out after !max_attempts! seconds
 echo ========================================================
 echo.
-if !BACKEND_READY! equ 1 goto DIAG_BACKEND_OK
-powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue) { Write-Host '  [FAIL] Backend:  Port 5000 is open, but HTTP requests failed to respond.' -ForegroundColor Red } else { Write-Host '  [FAIL] Backend:  Not listening on port 5000. Check the Backend terminal window for errors.' -ForegroundColor Red }"
-goto DIAG_CHECK_FRONTEND
-:DIAG_BACKEND_OK
-echo   [OK]   Backend:  Responding on %BACKEND_URL%
-
-:DIAG_CHECK_FRONTEND
-if !FRONTEND_READY! equ 1 goto DIAG_FRONTEND_OK
-powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) { Write-Host '  [FAIL] Frontend: Port 3000 is open, but HTTP requests failed to respond.' -ForegroundColor Red } else { Write-Host '  [FAIL] Frontend: Not listening on port 3000. Check the Frontend terminal window for errors.' -ForegroundColor Red }"
-goto DIAG_DONE
-:DIAG_FRONTEND_OK
-echo   [OK]   Frontend: Responding on %FRONTEND_URL%
-
-:DIAG_DONE
+if !BACKEND_READY! equ 1 (
+    echo   [OK]   Backend:  Responding on %BACKEND_URL%
+) else (
+    echo   [FAIL] Backend:  Failed to respond on %BACKEND_HEALTH_URL%. Check the Backend terminal window.
+)
+if !FRONTEND_READY! equ 1 (
+    echo   [OK]   Frontend: Responding on %FRONTEND_URL%
+) else (
+    echo   [FAIL] Frontend: Failed to respond on %FRONTEND_URL%. Check the Frontend terminal window.
+)
 echo.
-echo Server terminal windows remain open with detailed error logs.
-echo To safely close all server instances, run STOP.bat.
+echo Server terminal windows remain open with detailed logs.
+echo Run STOP.bat to clean up any running processes.
 echo.
 goto FAILED
 
 :SERVICES_READY
-:: Track PIDs safely in .nari_pids
-powershell -NoProfile -Command "$pids = @(); Get-NetTCPConnection -LocalPort 3000,5000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $pids += $_.OwningProcess }; Get-Process cmd -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'NARI-SHIELD*' } | ForEach-Object { $pids += $_.Id }; if ($pids.Count -gt 0) { $pids | Sort-Object -Unique | Out-File -FilePath '%PID_FILE%' -Encoding ascii }" >nul 2>&1
+:: Record started PIDs safely in .nari_pids for STOP.bat (IPv4 + IPv6)
+(
+    for /f "tokens=5" %%P in ('netstat -ano -p TCP ^| findstr /R /C:":%FRONTEND_PORT% .*LISTENING" /C:":%BACKEND_PORT% .*LISTENING"') do echo %%P
+    for /f "tokens=5" %%P in ('netstat -ano -p TCPv6 ^| findstr /R /C:":%FRONTEND_PORT% .*LISTENING" /C:":%BACKEND_PORT% .*LISTENING"') do echo %%P
+) > "%PID_FILE%"
 
 echo.
-echo [OK] Both backend and frontend services responded successfully!
+echo [OK] Both backend and frontend services verified!
 echo [4/4] Opening Google Chrome at %FRONTEND_URL%...
 
 set "CHROME_PATH="
