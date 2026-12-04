@@ -7,7 +7,7 @@ set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
 cd /d "%ROOT_DIR%"
 
-:: Default verified configuration ports (auto-checked against config files below)
+:: Default verified configuration ports (auto-inspected from config files below)
 set "FRONTEND_PORT=3000"
 set "BACKEND_PORT=5000"
 
@@ -61,6 +61,7 @@ for /f "usebackq tokens=*" %%P in (`node -e "const fs=require('fs');const v=fs.r
 for /f "usebackq tokens=*" %%P in (`node -e "const fs=require('fs');const s=fs.readFileSync('server/index.js','utf8').match(/PORT\s*=\s*process\.env\.PORT\s*\|\|\s*(\d+)/);console.log(s?s[1]:5000)"`) do set "BACKEND_PORT=%%P"
 
 set "FRONTEND_URL=http://localhost:%FRONTEND_PORT%"
+set "FRONTEND_IPV4_URL=http://127.0.0.1:%FRONTEND_PORT%"
 set "BACKEND_URL=http://localhost:%BACKEND_PORT%"
 set "BACKEND_HEALTH_URL=%BACKEND_URL%/api/health"
 set "PID_FILE=%ROOT_DIR%\.nari_pids"
@@ -70,7 +71,7 @@ echo     Backend Port:  %BACKEND_PORT%
 echo.
 
 :: 4. Clean up previous NARI-SHIELD instances and verify ports (IPv4 + IPv6)
-echo [1/4] Checking required ports %FRONTEND_PORT% and %BACKEND_PORT%...
+echo [1/5] Checking required ports %FRONTEND_PORT% and %BACKEND_PORT%...
 
 if exist "%PID_FILE%" (
     for /f "usebackq tokens=*" %%I in ("%PID_FILE%") do (
@@ -112,68 +113,65 @@ if "!PORTS_BLOCKED!"=="1" (
 )
 echo [OK] Ports %FRONTEND_PORT% and %BACKEND_PORT% are clear.
 
-:: 5. Start Backend and Frontend from root directory
-echo [2/4] Starting Backend on port %BACKEND_PORT% and Frontend on port %FRONTEND_PORT%...
+:: 5. Start Backend FIRST from project root and wait for health check
+echo [2/5] Starting Backend on port %BACKEND_PORT% from project root...
 start "NARI-SHIELD Backend (Port %BACKEND_PORT%)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Backend (Port %BACKEND_PORT%) && npm run server"
-start "NARI-SHIELD Frontend (Port %FRONTEND_PORT%)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Frontend (Port %FRONTEND_PORT%) && npm run dev"
 
-:: 6. Wait until both backend (Express + SQLite) and frontend respond successfully
-echo [3/4] Waiting for backend and frontend services to initialize...
-echo       Backend Health: %BACKEND_HEALTH_URL%
-echo       Frontend URL:   %FRONTEND_URL%
-echo.
-
+echo [3/5] Waiting for Backend and SQLite database on %BACKEND_HEALTH_URL%...
 set /a attempts=0
-set /a max_attempts=30
+set /a max_attempts=20
 set "BACKEND_READY=0"
-set "FRONTEND_READY=0"
 
-:WAIT_LOOP
+:WAIT_BACKEND
 set /a attempts+=1
 ping 127.0.0.1 -n 2 >nul
-
-if !BACKEND_READY! equ 0 (
-    curl.exe -s -f -o NUL %BACKEND_HEALTH_URL% >nul 2>&1
-    if !errorlevel! equ 0 (
-        set "BACKEND_READY=1"
-        echo    [OK] Backend and SQLite database responded on %BACKEND_URL%
-    )
+curl.exe -s -f -o NUL %BACKEND_HEALTH_URL% >nul 2>&1
+if !errorlevel! equ 0 (
+    set "BACKEND_READY=1"
+    goto BACKEND_OK
 )
+if !attempts! geq !max_attempts! goto BACKEND_TIMEOUT
+echo    Waiting for backend - attempt !attempts! of !max_attempts!...
+goto WAIT_BACKEND
 
-if !FRONTEND_READY! equ 0 (
-    curl.exe -s -f -o NUL %FRONTEND_URL% >nul 2>&1
+:BACKEND_TIMEOUT
+echo.
+echo [FAIL] Backend failed to start or respond on %BACKEND_HEALTH_URL% within !max_attempts! seconds.
+echo Check the "NARI-SHIELD Backend" terminal window for exact error details.
+echo Chrome will NOT be opened because the backend is unavailable.
+goto FAILED
+
+:BACKEND_OK
+echo [OK] Backend and SQLite database are online on %BACKEND_URL%.
+
+:: 6. Start Frontend SECOND from project root and wait until responding on localhost + 127.0.0.1
+echo [4/5] Starting Frontend on port %FRONTEND_PORT% from project root...
+start "NARI-SHIELD Frontend (Port %FRONTEND_PORT%)" /d "%ROOT_DIR%" cmd /k "title NARI-SHIELD Frontend (Port %FRONTEND_PORT%) && npm run dev"
+
+set /a attempts=0
+set /a max_attempts=25
+set "FRONTEND_READY=0"
+
+:WAIT_FRONTEND
+set /a attempts+=1
+ping 127.0.0.1 -n 2 >nul
+curl.exe -s -f -o NUL %FRONTEND_URL% >nul 2>&1
+if !errorlevel! equ 0 (
+    curl.exe -s -f -o NUL %FRONTEND_IPV4_URL% >nul 2>&1
     if !errorlevel! equ 0 (
         set "FRONTEND_READY=1"
-        echo    [OK] Frontend responded on %FRONTEND_URL%
+        goto SERVICES_READY
     )
 )
+if !attempts! geq !max_attempts! goto FRONTEND_TIMEOUT
+echo    Waiting for frontend on %FRONTEND_URL% - attempt !attempts! of !max_attempts!...
+goto WAIT_FRONTEND
 
-if !BACKEND_READY! equ 1 if !FRONTEND_READY! equ 1 goto SERVICES_READY
-if !attempts! geq !max_attempts! goto SERVICES_TIMEOUT
-
-echo    Waiting for services to respond - attempt !attempts! of !max_attempts!...
-goto WAIT_LOOP
-
-:SERVICES_TIMEOUT
+:FRONTEND_TIMEOUT
 echo.
-echo ========================================================
-echo   [ERROR] Service startup timed out after !max_attempts! seconds
-echo ========================================================
-echo.
-if !BACKEND_READY! equ 1 (
-    echo   [OK]   Backend:  Responding on %BACKEND_URL%
-) else (
-    echo   [FAIL] Backend:  Failed to respond on %BACKEND_HEALTH_URL%. Check the Backend terminal window.
-)
-if !FRONTEND_READY! equ 1 (
-    echo   [OK]   Frontend: Responding on %FRONTEND_URL%
-) else (
-    echo   [FAIL] Frontend: Failed to respond on %FRONTEND_URL%. Check the Frontend terminal window.
-)
-echo.
-echo Server terminal windows remain open with detailed logs.
-echo Run STOP.bat to clean up any running processes.
-echo.
+echo [FAIL] Frontend failed to respond on %FRONTEND_URL% within !max_attempts! seconds.
+echo Check the "NARI-SHIELD Frontend" terminal window for exact error details.
+echo Chrome will NOT be opened because the frontend is not responding.
 goto FAILED
 
 :SERVICES_READY
@@ -185,7 +183,7 @@ goto FAILED
 
 echo.
 echo [OK] Both backend and frontend services verified!
-echo [4/4] Opening Google Chrome at %FRONTEND_URL%...
+echo [5/5] Opening Google Chrome at %FRONTEND_URL%...
 
 set "CHROME_PATH="
 if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" (
