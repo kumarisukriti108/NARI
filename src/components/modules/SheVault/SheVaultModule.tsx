@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useApp } from '../../../context/AppContext';
 import { SheVaultItem } from '../../../types';
+import { ModulePage, ModuleHeader } from '../../common/ModuleShell';
 import { 
   Lock, 
   Plus, 
@@ -9,16 +10,11 @@ import {
   FileText, 
   Camera, 
   Mic, 
-  MapPin, 
   CheckCircle2, 
   Search, 
-  ExternalLink,
-  Upload,
   X,
   FileCheck,
-  AlertTriangle,
   FolderLock,
-  ShieldCheck,
   Copy,
   Check
 } from 'lucide-react';
@@ -94,62 +90,55 @@ export const SheVaultModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in pb-16 max-w-6xl mx-auto">
-      {/* 1. TOP HEADER BAR */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-purple-700 uppercase tracking-wider mb-1">
-            <Lock className="w-4 h-4 text-purple-600" />
-            <span>Cryptographic Digital Locker &bull; Section 65B Compliant</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            SHE-Vault &bull; Evidence Preservation
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Immutable SHA-256 sealed digital locker. Admissible under Indian Evidence Act with GPS and timestamp provenance.
-          </p>
-        </div>
+    <ModulePage rowsClass="lg:grid-rows-[auto_auto_minmax(0,1fr)]">
+      {/* 1. COMPACT TOP HEADER BAR */}
+      <ModuleHeader
+        icon={<Lock className="w-3.5 h-3.5 text-purple-600 shrink-0" />}
+        eyebrow="Cryptographic Digital Locker • Section 65B Compliant"
+        title="SHE-Vault • Evidence Preservation"
+        subtitle="Immutable SHA-256 sealed digital locker. Admissible under Indian Evidence Act with GPS and timestamp provenance."
+        actions={
+          <>
+            {vaultItems.length > 0 && (
+              <button
+                onClick={handleExportDossier}
+                className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+              >
+                <Download className="w-3.5 h-3.5 text-purple-600" />
+                <span>Export Dossier</span>
+              </button>
+            )}
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          {vaultItems.length > 0 && (
             <button
-              onClick={handleExportDossier}
-              className="px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-all"
+              onClick={() => setModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all"
             >
-              <Download className="w-4 h-4 text-purple-600" />
-              <span>Export Dossier</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Upload Evidence</span>
             </button>
-          )}
+          </>
+        }
+      />
 
-          <button
-            onClick={() => setModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Upload Evidence</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. SEARCH & CATEGORY FILTER BAR */}
-      <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      {/* 2. COMPACT SEARCH & CATEGORY FILTER BAR */}
+      <div className="p-2.5 sm:px-3.5 bg-white rounded-2xl border border-[#EFE8F9] shadow-soft flex flex-col sm:flex-row items-center justify-between gap-2 text-xs shrink-0">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search records, tags, notes..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 text-xs transition-all"
+            className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 text-xs transition-all"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
+        <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto">
           {['all', 'screenshot', 'photo', 'audio', 'message'].map(cat => (
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-colors shrink-0 ${
                 activeCategory === cat
                   ? 'bg-purple-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -161,121 +150,125 @@ export const SheVaultModule: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. EVIDENCE RECORDS GRID / EMPTY STATE */}
-      {vaultItems.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto">
-            <FolderLock className="w-7 h-7" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900">No evidence uploaded yet.</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
-              Safely preserve harassing messages, screenshots, audio memos, or photographs. Each item is permanently sealed with a SHA-256 cryptographic hash.
-            </p>
-          </div>
-          <button
-            onClick={() => setModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-xs"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Upload Your First Evidence Record</span>
-          </button>
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="p-8 text-center rounded-2xl bg-white border border-slate-200/90 shadow-xs text-xs text-slate-500">
-          No records matched your search query "{searchQuery}".
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          {filteredItems.map(item => (
-            <div
-              key={item.id}
-              className="p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-purple-300 shadow-xs transition-all flex flex-col justify-between space-y-3.5"
+      {/* 3. EVIDENCE RECORDS AREA (fills remaining 100vh with internal scroll when populated) */}
+      <div className="min-h-0 flex flex-col">
+        {vaultItems.length === 0 ? (
+          <div className="flex-1 min-h-[200px] p-6 text-center rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col items-center justify-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto">
+              <FolderLock className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">No evidence uploaded yet.</h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
+                Safely preserve harassing messages, screenshots, audio memos, or photographs. Each item is permanently sealed with a SHA-256 cryptographic hash.
+              </p>
+            </div>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 shadow-xs"
             >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center shrink-0">
-                      {item.category === 'photo' || item.category === 'screenshot' ? (
-                        <Camera className="w-5 h-5" />
-                      ) : item.category === 'audio' ? (
-                        <Mic className="w-5 h-5" />
-                      ) : (
-                        <FileText className="w-5 h-5" />
-                      )}
+              <Plus className="w-3.5 h-3.5" />
+              <span>Upload Your First Evidence Record</span>
+            </button>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="flex-1 min-h-[160px] p-6 text-center rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex items-center justify-center text-xs text-slate-500">
+            No records matched your search query "{searchQuery}".
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-0.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 text-xs">
+              {filteredItems.map(item => (
+                <div
+                  key={item.id}
+                  className="p-3.5 rounded-2xl bg-white border border-[#EFE8F9] hover:border-purple-300 shadow-soft transition-all flex flex-col justify-between space-y-2.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center shrink-0">
+                          {item.category === 'photo' || item.category === 'screenshot' ? (
+                            <Camera className="w-4 h-4" />
+                          ) : item.category === 'audio' ? (
+                            <Mic className="w-4 h-4" />
+                          ) : (
+                            <FileText className="w-4 h-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-slate-900 truncate text-xs sm:text-sm">{item.title}</h4>
+                          <span className="text-[11px] text-slate-500 block truncate">{item.threatTag}</span>
+                        </div>
+                      </div>
+
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                        {item.threatLevel}
+                      </span>
                     </div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-slate-900 truncate text-sm">{item.title}</h4>
-                      <span className="text-[11px] text-slate-500 block">{item.threatTag}</span>
+
+                    <p className="text-slate-600 mt-1.5 line-clamp-2 text-[11px] leading-snug">
+                      {item.notes}
+                    </p>
+                  </div>
+
+                  {/* SHA-256 Provenance Bar */}
+                  <div className="pt-2 border-t border-slate-100 flex flex-col gap-1 font-mono text-[11px]">
+                    <div className="flex items-center justify-between text-slate-500">
+                      <span className="font-sans text-[10px] uppercase font-bold text-slate-400">SHA-256 Hash</span>
+                      <span className="text-[10px] font-sans text-emerald-600 font-bold flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                        Sealed
+                      </span>
+                    </div>
+                    <div className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-100 text-slate-700 truncate font-mono text-[10px]">
+                      {item.sha256Hash}
                     </div>
                   </div>
 
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-                    {item.threatLevel}
-                  </span>
-                </div>
+                  {/* Action Buttons */}
+                  <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-[10px] text-slate-400 font-medium truncate">
+                      {item.timestamp} &bull; {item.fileSize}
+                    </span>
 
-                <p className="text-slate-600 mt-2 line-clamp-2 text-xs leading-relaxed">
-                  {item.notes}
-                </p>
-              </div>
-
-              {/* SHA-256 Provenance Bar */}
-              <div className="pt-3 border-t border-slate-100 flex flex-col gap-1.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between text-slate-500">
-                  <span className="font-sans text-[10px] uppercase font-bold text-slate-400">SHA-256 Hash</span>
-                  <span className="text-[10px] font-sans text-emerald-600 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                    Sealed
-                  </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => setInspectItem(item)}
+                        className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 font-semibold transition-colors text-[11px]"
+                      >
+                        Inspect
+                      </button>
+                      <button
+                        onClick={() => deleteVaultItem(item.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        title="Delete Record"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 text-slate-700 truncate font-mono text-[10px]">
-                  {item.sha256Hash}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-[11px] text-slate-400 font-medium">
-                  {item.timestamp} &bull; {item.fileSize}
-                </span>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setInspectItem(item)}
-                    className="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 font-semibold transition-colors"
-                  >
-                    Inspect
-                  </button>
-                  <button
-                    onClick={() => deleteVaultItem(item.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                    title="Delete Record"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       {/* 4. UPLOAD EVIDENCE MODAL */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-xl p-6 space-y-4 animate-fade-in text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar border border-slate-200 shadow-xl p-5 space-y-3.5 animate-fade-in text-xs">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-purple-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Seal & Preserve Evidence</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Seal &amp; Preserve Evidence</h3>
               </div>
               <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateEvidence} className="space-y-3.5">
+            <form onSubmit={handleCreateEvidence} className="space-y-3">
               <div>
                 <label className="block text-slate-700 font-semibold mb-1">Evidence Title</label>
                 <input
@@ -325,7 +318,7 @@ export const SheVaultModule: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">Contextual Notes & Details</label>
+                <label className="block text-slate-700 font-semibold mb-1">Contextual Notes &amp; Details</label>
                 <textarea
                   rows={3}
                   placeholder="Record perpetrator info, timestamps, phone numbers, or context..."
@@ -335,7 +328,7 @@ export const SheVaultModule: React.FC = () => {
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              <div className="pt-1 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -359,8 +352,8 @@ export const SheVaultModule: React.FC = () => {
       {/* 5. INSPECT EVIDENCE MODAL */}
       {inspectItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-xl p-6 space-y-4 animate-fade-in text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar border border-slate-200 shadow-xl p-5 space-y-3.5 animate-fade-in text-xs">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <FileCheck className="w-4 h-4 text-emerald-600" />
                 <h3 className="font-bold text-slate-900 text-sm">Chain of Custody Certificate</h3>
@@ -419,7 +412,7 @@ export const SheVaultModule: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-1 flex justify-end">
               <button
                 onClick={() => setInspectItem(null)}
                 className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
@@ -430,6 +423,6 @@ export const SheVaultModule: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </ModulePage>
   );
 };

@@ -89,11 +89,7 @@ const MainLayout: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <Navbar />
 
-        <main className={`flex-1 w-full mx-auto min-h-0 ${
-          activeModule === 'dashboard' 
-            ? 'p-2 sm:p-3 xl:p-3.5 max-w-[1550px] overflow-y-auto custom-scrollbar flex flex-col justify-between' 
-            : 'p-3.5 sm:p-6 lg:p-7 max-w-7xl overflow-y-auto'
-        }`}>
+        <main className="flex-1 w-full mx-auto min-h-0 p-2 sm:p-2.5 lg:px-3 lg:py-2 pb-16 lg:pb-2 max-w-[1600px] overflow-y-auto lg:overflow-hidden custom-scrollbar flex flex-col dashboard-main-fit">
           {renderModule()}
         </main>
       </div>

@@ -49,3 +49,10 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 1rem);
 }
+
+/* Allow scroll fallback only if desktop window height is extremely short (< 560px) */
+@media (min-width: 1024px) and (max-height: 559px) {
+  .dashboard-main-fit {
+    overflow-y: auto !important;
+  }
+}

@@ -1,24 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../../context/AppContext';
+import { ModulePage, ModuleHeader } from '../../common/ModuleShell';
 import { 
   Activity, 
-  Smartphone, 
   Compass, 
   Volume2, 
   Mic, 
   Vibrate, 
   AlertTriangle, 
-  CheckCircle2, 
   Zap, 
   Radio,
-  RefreshCw,
-  ShieldCheck,
-  Battery,
-  Wifi,
-  Waves,
-  Sliders,
-  Play,
-  Square
+  Battery
 } from 'lucide-react';
 
 export const NariShieldModule: React.FC = () => {
@@ -28,9 +20,7 @@ export const NariShieldModule: React.FC = () => {
     voiceListenerActive, 
     setVoiceListenerActive, 
     triggerSafetyCheck,
-    requestGeolocationFix,
-    gpsPermissionStatus,
-    isSOSActive
+    requestGeolocationFix
   } = useApp();
 
   const [voiceLog, setVoiceLog] = useState<string[]>([
@@ -89,47 +79,38 @@ export const NariShieldModule: React.FC = () => {
   }, [voiceListenerActive, triggerSafetyCheck]);
 
   return (
-    <div className="space-y-5 animate-fade-in pb-16 max-w-5xl mx-auto">
-      {/* 1. HEADER CARD */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-purple-700 uppercase tracking-wider mb-1">
-            <Radio className="w-4 h-4 text-purple-600" />
-            <span>NARI-SHIELD Telemetry & Sensor Defense</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Device Sensors & Autonomous Monitoring
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Real-time accelerometer vectors, ambient decibel monitoring, and autonomous duress triggers.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+    <ModulePage rowsClass="lg:grid-rows-[auto_auto_minmax(0,1fr)]">
+      {/* 1. COMPACT HEADER */}
+      <ModuleHeader
+        icon={<Radio className="w-3.5 h-3.5 text-purple-600 shrink-0" />}
+        eyebrow="NARI-SHIELD Telemetry & Sensor Defense"
+        title="Device Sensors & Autonomous Monitoring"
+        subtitle="Real-time accelerometer vectors, ambient decibel monitoring, and autonomous duress triggers."
+        actions={
           <button
             onClick={() => setVoiceListenerActive(!voiceListenerActive)}
-            className={`px-4 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-xs flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-xl font-semibold text-xs transition-all shadow-xs flex items-center gap-1.5 ${
               voiceListenerActive
                 ? 'bg-purple-600 text-white hover:bg-purple-700'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <Mic className={`w-3.5 h-3.5 ${voiceListenerActive ? 'animate-pulse' : ''}`} />
+            <Mic className={`w-3.5 h-3.5 ${voiceListenerActive || isListeningMic ? 'animate-pulse' : ''}`} />
             <span>{voiceListenerActive ? 'Voice Guard: Active' : 'Enable Voice Guard'}</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* 2. REAL HARDWARE SENSOR TELEMETRY METERS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* 2. HARDWARE SENSOR TELEMETRY METERS (4-col compact grid) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 xl:gap-2.5">
         {/* Accelerometer Card */}
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-2.5">
+        <div className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col justify-between gap-2 min-w-0">
           <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-purple-600" />
-              <span className="text-xs font-bold text-slate-800">Motion Vectors</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Activity className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+              <span className="text-xs font-bold text-slate-800 truncate">Motion Vectors</span>
             </div>
-            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
               telemetry.sensorConnected ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-500'
             }`}>
               {telemetry.sensorConnected ? '3-Axis Live' : 'Disconnected'}
@@ -137,7 +118,7 @@ export const NariShieldModule: React.FC = () => {
           </div>
 
           {telemetry.sensorConnected ? (
-            <div className="space-y-1 text-xs">
+            <div className="space-y-0.5 text-[11px]">
               <div className="flex justify-between text-slate-600">
                 <span>X-Axis:</span>
                 <span className="font-mono font-bold text-slate-900">{telemetry.accelerometer.x.toFixed(2)} m/s²</span>
@@ -152,14 +133,14 @@ export const NariShieldModule: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="py-2 text-center">
+            <div className="py-1 text-center">
               <span className="text-xs font-bold text-slate-700 block">Sensor not connected.</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Motion hardware stream inactive</span>
+              <span className="text-[10px] text-slate-400 block">Motion hardware stream inactive</span>
             </div>
           )}
 
-          <div className="pt-2 border-t border-slate-100">
-            <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+          <div className="pt-1.5 border-t border-slate-100">
+            <div className="flex justify-between text-[10px] text-slate-500 mb-1">
               <span>Motion Intensity</span>
               <span className="font-bold text-slate-800">{telemetry.sensorConnected ? `${telemetry.motionIntensity}%` : 'Unavailable'}</span>
             </div>
@@ -175,38 +156,38 @@ export const NariShieldModule: React.FC = () => {
         </div>
 
         {/* Ambient Noise / Acoustic Meter */}
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-2.5">
+        <div className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col justify-between gap-2 min-w-0">
           <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Volume2 className="w-4 h-4 text-indigo-600" />
-              <span className="text-xs font-bold text-slate-800">Acoustic Level</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Volume2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <span className="text-xs font-bold text-slate-800 truncate">Acoustic Level</span>
             </div>
-            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
               telemetry.micConnected ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'
             }`}>
               {telemetry.micConnected ? 'Mic dB Live' : 'Muted'}
             </span>
           </div>
 
-          <div className="text-center py-2">
+          <div className="text-center py-1">
             {telemetry.ambientNoiseDb !== null ? (
               <>
-                <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                <span className="text-xl font-extrabold text-slate-900 tracking-tight">
                   {telemetry.ambientNoiseDb} <span className="text-xs font-semibold text-slate-500">dB</span>
                 </span>
-                <span className="block text-[11px] text-slate-500 mt-0.5">
+                <span className="block text-[10px] text-slate-500">
                   {telemetry.ambientNoiseDb > 80 ? 'Elevated / Duress Spike' : 'Normal Ambient Sound'}
                 </span>
               </>
             ) : (
               <>
                 <span className="text-xs font-bold text-slate-700 block">Sensor not connected.</span>
-                <span className="block text-[10px] text-slate-400 mt-0.5">Enable Voice Guard for decibels</span>
+                <span className="block text-[10px] text-slate-400">Enable Voice Guard for decibels</span>
               </>
             )}
           </div>
 
-          <div className="pt-2 border-t border-slate-100">
+          <div className="pt-1.5 border-t border-slate-100">
             <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
               <div 
                 className={`h-full rounded-full transition-all duration-300 ${
@@ -219,13 +200,13 @@ export const NariShieldModule: React.FC = () => {
         </div>
 
         {/* High Precision GPS Telemetry */}
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-2.5">
+        <div className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col justify-between gap-2 min-w-0">
           <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Compass className="w-4 h-4 text-emerald-600" />
-              <span className="text-xs font-bold text-slate-800">GPS Precision</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Compass className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="text-xs font-bold text-slate-800 truncate">GPS Precision</span>
             </div>
-            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
               telemetry.hasGpsFix ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
             }`}>
               {telemetry.hasGpsFix ? 'Fix Locked' : 'No Fix'}
@@ -233,7 +214,7 @@ export const NariShieldModule: React.FC = () => {
           </div>
 
           {telemetry.hasGpsFix ? (
-            <div className="space-y-1 text-xs">
+            <div className="space-y-0.5 text-[11px]">
               <div className="flex justify-between text-slate-600">
                 <span>Accuracy:</span>
                 <span className="font-bold text-slate-900">&plusmn;{telemetry.gpsAccuracyMeters} meters</span>
@@ -250,36 +231,36 @@ export const NariShieldModule: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="py-2 text-center">
+            <div className="py-1 text-center">
               <span className="text-xs font-bold text-slate-700 block">Location permission required.</span>
               <button
                 onClick={requestGeolocationFix}
-                className="mt-1 text-[10px] font-bold text-purple-700 hover:underline"
+                className="mt-0.5 text-[10px] font-bold text-purple-700 hover:underline"
               >
                 Enable GPS Fix
               </button>
             </div>
           )}
 
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+          <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px]">
             <span className="text-slate-500">Fix Status:</span>
             <span className="font-bold text-slate-800">{telemetry.hasGpsFix ? 'Live GPS Active' : 'Permission Required'}</span>
           </div>
         </div>
 
         {/* Battery & Health Telemetry */}
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-2.5">
+        <div className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col justify-between gap-2 min-w-0">
           <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Battery className="w-4 h-4 text-pink-600" />
-              <span className="text-xs font-bold text-slate-800">Device State</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Battery className="w-3.5 h-3.5 text-pink-600 shrink-0" />
+              <span className="text-xs font-bold text-slate-800 truncate">Device State</span>
             </div>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-100 text-pink-700">
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-100 text-pink-700 shrink-0">
               {telemetry.batteryLevel !== null ? `${telemetry.batteryLevel}%` : 'Status'}
             </span>
           </div>
 
-          <div className="space-y-1 text-xs">
+          <div className="space-y-0.5 text-[11px]">
             <div className="flex justify-between text-slate-600">
               <span>Battery Level:</span>
               <span className="font-bold text-slate-900">
@@ -288,19 +269,19 @@ export const NariShieldModule: React.FC = () => {
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Cellular Link:</span>
-              <span className={`font-bold ${telemetry.cellularSignal === 'Connection unavailable' ? 'text-rose-600' : 'text-slate-900'}`}>
+              <span className={`font-bold truncate max-w-[130px] ${telemetry.cellularSignal === 'Connection unavailable' ? 'text-rose-600' : 'text-slate-900'}`}>
                 {telemetry.cellularSignal}
               </span>
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>Heart Rate Sensor:</span>
+              <span>Heart Rate:</span>
               <span className="font-bold text-slate-600">
                 {telemetry.heartRateBpm !== null ? `${telemetry.heartRateBpm} BPM` : 'Sensor not connected'}
               </span>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-100">
+          <div className="pt-1.5 border-t border-slate-100">
             <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
               <div 
                 className="h-full rounded-full bg-pink-600 transition-all duration-300"
@@ -311,95 +292,98 @@ export const NariShieldModule: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. HARDWARE TRIGGER SIMULATORS */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-purple-600" />
-              Hardware Emergency Triggers & Gesture Testing
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Simulate or calibrate physical hardware triggers (Shake to SOS, Rapid Movement, Duress Acoustic Spike).
-            </p>
+      {/* 3. BOTTOM SPLIT: HARDWARE TRIGGERS (LEFT) | VOICE RECOGNITION CONSOLE (RIGHT) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 xl:gap-2.5 min-h-0">
+        {/* Hardware Trigger Simulators */}
+        <div className="lg:col-span-6 p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col justify-between gap-2 min-h-0 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 shrink-0">
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <Zap className="w-4 h-4 text-purple-600 shrink-0" />
+                <span className="truncate">Hardware Emergency Triggers &amp; Gesture Testing</span>
+              </h3>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">
+                Simulate or calibrate physical triggers (Shake to SOS, Rapid Movement, Acoustic Spike).
+              </p>
+            </div>
+            <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full shrink-0">Armed</span>
           </div>
-          <span className="text-xs text-slate-400">Autonomous Triggers Armed</span>
+
+          <div className="flex-1 min-h-0 grid grid-cols-1 gap-2 content-center overflow-y-auto custom-scrollbar">
+            <button
+              onClick={() => triggerHardwareShake()}
+              className="p-2.5 sm:p-3 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-100 text-left transition-colors flex items-center gap-3"
+            >
+              <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0">
+                <Vibrate className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-slate-800 block">Test Shake Trigger</span>
+                <span className="text-[10px] text-slate-500 block">Simulate rapid phone shake to initiate SOS countdown</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => triggerSafetyCheck('Simulated sudden fall impact detected')}
+              className="p-2.5 sm:p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-100 text-left transition-colors flex items-center gap-3"
+            >
+              <div className="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-slate-800 block">Test Fall / Impact</span>
+                <span className="text-[10px] text-slate-500 block">Simulate sudden acceleration drop &amp; safety check</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => triggerSafetyCheck('Acoustic spike above 85 dB detected')}
+              className="p-2.5 sm:p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 text-left transition-colors flex items-center gap-3"
+            >
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <Volume2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-slate-800 block">Test Acoustic Spike</span>
+                <span className="text-[10px] text-slate-500 block">Simulate scream or loud crash threshold breach</span>
+              </div>
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button
-            onClick={() => triggerHardwareShake()}
-            className="p-3.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-100 text-left transition-colors flex items-center gap-3"
-          >
-            <div className="w-9 h-9 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0">
-              <Vibrate className="w-4 h-4" />
+        {/* Voice Recognition Console */}
+        <div className="lg:col-span-6 p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#EFE8F9] shadow-soft flex flex-col gap-2 min-h-[180px] lg:min-h-0 min-w-0">
+          <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 shrink-0">
+            <div className="flex items-center gap-1.5">
+              <Mic className="w-4 h-4 text-purple-600 shrink-0" />
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                Voice Guard Duress Keyword Log
+              </h3>
             </div>
-            <div>
-              <span className="text-xs font-bold text-slate-800 block">Test Shake Trigger</span>
-              <span className="text-[10px] text-slate-500 block">Simulate rapid phone shake</span>
-            </div>
-          </button>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+              voiceListenerActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+            }`}>
+              {voiceListenerActive ? 'Listening Active' : 'Standby'}
+            </span>
+          </div>
 
-          <button
-            onClick={() => triggerSafetyCheck('Simulated sudden fall impact detected')}
-            className="p-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-100 text-left transition-colors flex items-center gap-3"
-          >
-            <div className="w-9 h-9 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-4 h-4" />
+          {speechRecognizedText && (
+            <div className="p-2 rounded-xl bg-purple-50 border border-purple-100 text-xs text-purple-900 shrink-0">
+              <span className="font-bold text-[10px] uppercase text-purple-600 block">Live Speech Buffer:</span>
+              <span>"{speechRecognizedText}"</span>
             </div>
-            <div>
-              <span className="text-xs font-bold text-slate-800 block">Test Fall / Impact</span>
-              <span className="text-[10px] text-slate-500 block">Simulate sudden acceleration drop</span>
-            </div>
-          </button>
+          )}
 
-          <button
-            onClick={() => triggerSafetyCheck('Acoustic spike above 85 dB detected')}
-            className="p-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 text-left transition-colors flex items-center gap-3"
-          >
-            <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-              <Volume2 className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-bold text-slate-800 block">Test Acoustic Spike</span>
-              <span className="text-[10px] text-slate-500 block">Simulate scream or loud crash</span>
-            </div>
-          </button>
+          <div className="flex-1 min-h-0 p-3 rounded-xl bg-slate-900 text-slate-200 font-mono text-[11px] space-y-1 overflow-y-auto custom-scrollbar">
+            {voiceLog.map((log, idx) => (
+              <div key={idx} className="flex items-start gap-2">
+                <span className="text-purple-400 select-none">&gt;</span>
+                <span className="leading-relaxed">{log}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-
-      {/* 4. VOICE RECOGNITION CONSOLE */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <Mic className="w-4 h-4 text-purple-600" />
-            <h3 className="text-sm font-bold text-slate-900">
-              Voice Guard Duress Keyword Log
-            </h3>
-          </div>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-            voiceListenerActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-          }`}>
-            {voiceListenerActive ? 'Listening Active' : 'Standby'}
-          </span>
-        </div>
-
-        {speechRecognizedText && (
-          <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-100 text-xs text-purple-900">
-            <span className="font-bold text-[10px] uppercase text-purple-600 block mb-0.5">Live Speech Buffer:</span>
-            <span>"{speechRecognizedText}"</span>
-          </div>
-        )}
-
-        <div className="p-3 rounded-xl bg-slate-900 text-slate-200 font-mono text-[11px] space-y-1 max-h-40 overflow-y-auto custom-scrollbar">
-          {voiceLog.map((log, idx) => (
-            <div key={idx} className="flex items-start gap-2">
-              <span className="text-purple-400 select-none">&gt;</span>
-              <span className="leading-relaxed">{log}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    </ModulePage>
   );
 };

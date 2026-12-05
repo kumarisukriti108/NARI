@@ -49,7 +49,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-56 xl:w-60 bg-white/95 backdrop-blur-md border-r border-[#EFE8F9] flex flex-col justify-between p-3 select-none shrink-0 hidden lg:flex h-screen sticky top-0 shadow-[2px_0_12px_rgba(147,51,234,0.03)] z-30 overflow-y-auto custom-scrollbar">
+    <aside className="w-52 xl:w-60 bg-white/95 backdrop-blur-md border-r border-[#EFE8F9] flex flex-col justify-between p-2.5 xl:p-3 select-none shrink-0 hidden lg:flex h-screen sticky top-0 shadow-[2px_0_12px_rgba(147,51,234,0.03)] z-30 overflow-y-auto custom-scrollbar">
       <div>
         {/* Compact Logo matching reference image */}
         <div 
@@ -57,18 +57,18 @@ export const Sidebar: React.FC = () => {
             setCurrentView('app');
             setActiveModule('dashboard');
           }}
-          className="flex flex-col items-center text-center pt-1 pb-2.5 mb-2 border-b border-[#F3E8FF]/80 cursor-pointer group"
+          className="flex flex-col items-center text-center pt-0.5 pb-2 mb-1.5 border-b border-[#F3E8FF]/80 cursor-pointer group"
           title="NARI-SHIELD 360 - Dashboard"
         >
           <img 
             src="/logo.png" 
             alt="NARI-SHIELD 360" 
-            className="w-32 max-w-full h-auto object-contain rounded-xl transition-all group-hover:scale-[1.02]" 
+            className="w-28 xl:w-32 max-w-full h-auto object-contain rounded-xl transition-all group-hover:scale-[1.02]" 
           />
         </div>
 
         {/* Compact Navigation Items */}
-        <nav className="space-y-1">
+        <nav className="space-y-0.5 xl:space-y-1">
           {navItems.map(item => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
@@ -80,7 +80,7 @@ export const Sidebar: React.FC = () => {
                   setCurrentView('app');
                   setActiveModule(item.id);
                 }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-left transition-all duration-150 ${
+                className={`w-full flex items-center justify-between px-2.5 py-1 xl:px-3 xl:py-1.5 rounded-xl text-left transition-all duration-150 ${
                   isActive
                     ? 'bg-gradient-to-r from-[#9333EA] to-[#A855F7] text-white font-bold shadow-[0_3px_12px_rgba(147,51,234,0.28)]'
                     : 'text-[#4A2875] hover:text-[#2E0F57] hover:bg-[#F5EEFF]/70 font-semibold'
@@ -104,8 +104,8 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Bottom Illustration matching reference image */}
-      <div className="pt-2 flex flex-col items-center select-none pointer-events-none shrink-0">
-        <div className="w-32 h-24 relative flex items-center justify-center">
+      <div className="pt-1 flex flex-col items-center select-none pointer-events-none shrink-0">
+        <div className="w-24 h-16 xl:w-32 xl:h-24 relative flex items-center justify-center">
           <svg viewBox="0 0 160 130" className="w-full h-full drop-shadow-xs">
             <g fill="#F7AEC5" opacity="0.85">
               <path d="M 32 110 C 20 102 12 90 14 78 C 22 84 28 94 32 110 Z" />

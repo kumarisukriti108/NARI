@@ -5,3 +5,9 @@ dist/
 !.env.example
 server/data/*.db
 *.log
+.nari_pids
+.nari_pids
+server/data/*.db-shm
+server/data/*.db-wal
+server/data/*.sqlite-shm
+server/data/*.sqlite-wal

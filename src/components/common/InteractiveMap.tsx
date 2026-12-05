@@ -91,7 +91,17 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       mapInstanceRef.current = map;
     }
 
+    const containerEl = mapContainerRef.current;
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerEl) {
+      observer = new ResizeObserver(() => {
+        mapInstanceRef.current?.invalidateSize();
+      });
+      observer.observe(containerEl);
+    }
+
     return () => {
+      observer?.disconnect();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
